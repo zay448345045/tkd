@@ -126,7 +126,7 @@ class UserSession {
   /// Parses a QR code URL and creates a [UserSession].
   ///
   /// Supports URL format:
-  /// `https://wq.wahlap.net/qrcode/req/MAID<timestamp><code>.html?...`
+  /// `https://wq.waleak.net/qrcode/req/MAID<timestamp><code>.html?...`
   ///
   /// The URL will be parsed to extract the standard QR code format:
   /// `SGWCMAID<16-digit timestamp YYMMDDHHMMSS><64-character QR code>`
@@ -148,7 +148,7 @@ class UserSession {
   /// Parses a QR code URL and extracts the standard QR code format.
   ///
   /// Input URL format:
-  /// `https://wq.wahlap.net/qrcode/req/MAID<timestamp><code>.html?...`
+  /// `https://wq.waleak.net/qrcode/req/MAID<timestamp><code>.html?...`
   ///
   /// Output QR code format:
   /// `SGWCMAID<16-digit timestamp YYMMDDHHMMSS><64-character QR code>`
