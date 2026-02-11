@@ -1,13 +1,14 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:crypto/crypto.dart';
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
+import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:intl/intl.dart';
-import 'package:techno_kitchen_dart/src/request_adapter.dart';
-import 'package:techno_kitchen_dart/techno_kitchen_dart.dart';
+import 'package:techno_kitchen_dart/src/config.dart';
+import 'package:techno_kitchen_dart/src/encrypt_utils.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -17,8 +18,37 @@ class TechnoKitchenClient {
   /// A adapter for request parameters and encryption settings.
   final RequestAdapter requestAdapter;
 
+  /// Dio instance for making HTTP requests.
+  late final Dio _dio;
+
+  /// Cookie manager for handling cookies.
+  late final CookieManager _cookieManager;
+
+  /// The cookie jar used for storing cookies.
+  CookieJar get cookieJar => _cookieManager.cookieJar;
+
+  /// Extracts the host (including port if present) from a URL.
+  String _extractHost(String url) {
+    try {
+      final uri = Uri.parse(url);
+      if (uri.hasPort) {
+        return '${uri.host}:${uri.port}';
+      }
+      return uri.host;
+    } catch (e) {
+      // Fallback: try to extract host manually
+      final regex = RegExp(r'https?://([^/]+)');
+      final match = regex.firstMatch(url);
+      return match?.group(1) ?? url;
+    }
+  }
+
   /// Constructs a [TechnoKitchenClient] with custom parameters.
-  TechnoKitchenClient(this.requestAdapter);
+  TechnoKitchenClient(this.requestAdapter, {CookieJar? cookieJar}) {
+    _dio = Dio();
+    _cookieManager = CookieManager(cookieJar ?? CookieJar());
+    _dio.interceptors.add(_cookieManager);
+  }
 
   /// Constructs a [TechnoKitchenClient] with default parameters.
   ///
@@ -74,21 +104,25 @@ class TechnoKitchenClient {
     // Custom headers required by the server
     final headers = {
       "Contention": "Keep-Alive",
-      "Host": "ai.sys-allnet.cn",
+      "Host": _extractHost(requestAdapter.chimeEndpoint),
       "User-Agent": "WC_AIME_LIB",
     };
 
-    final res = await http.post(
-      Uri.parse(requestAdapter.chimeEndpoint),
-      headers: headers,
-      body: jsonEncode(param),
-    );
+    try {
+      final res = await _dio.post(
+        requestAdapter.chimeEndpoint,
+        options: Options(headers: headers),
+        data: jsonEncode(param),
+      );
 
-    if (res.statusCode != 200) {
-      throw Exception("Response error: ${res.statusCode}");
+      if (res.statusCode != 200) {
+        throw Exception("Response error: ${res.statusCode}");
+      }
+
+      return res.data is Map ? res.data : jsonDecode(res.data.toString());
+    } on DioException catch (e) {
+      throw Exception("Network error: ${e.message}");
     }
-
-    return jsonDecode(res.body);
   }
 
   /// Sends encrypted and compressed game data to the title server.
@@ -112,38 +146,36 @@ class TechnoKitchenClient {
       requestAdapter.obfuscateParam,
     );
 
-    // Send request to title server
-    http.Response response;
+    // Build headers
+    final headers = <String, String>{
+      "User-Agent": "$hashApi#$userId",
+      "Content-Type": "application/json",
+      "Mai-Encoding": requestAdapter.maiEncoding,
+      "Accept-Encoding": "",
+      "Charset": "UTF-8",
+      "Content-Encoding": "deflate",
+      "Host": _extractHost(requestAdapter.titleEndpoint),
+    };
+
     try {
-      // Send request to title server
-      response = await http.post(
-        Uri.parse(requestAdapter.titleEndpoint + hashApi),
-        headers: {
-          "User-Agent": "$hashApi#$userId",
-          "Content-Type": "application/json",
-          "Mai-Encoding": "1.50",
-          "Accept-Encoding": "",
-          "Charset": "UTF-8",
-          "Content-Encoding": "deflate",
-          "Expect": "100-continue",
-        },
-        body: encryptedData,
+      final response = await _dio.post(
+        requestAdapter.titleEndpoint + hashApi,
+        options: Options(headers: headers, responseType: ResponseType.bytes),
+        data: Stream.fromIterable([encryptedData]),
       );
-    } on SocketException catch (e) {
-      throw Exception("Network error: Unable to connect to server.\n$e");
-    } on Exception catch (e) {
-      throw Exception("Unexpected error: $e");
-    }
 
-    if (response.statusCode != 200) {
-      throw Exception(
-        "Response error: ${response.statusCode}\n${response.body}",
-      );
-    }
+      if (response.statusCode != 200) {
+        throw Exception(
+          "Response error: ${response.statusCode}\n${response.data}",
+        );
+      }
 
-    // Decrypt and decompress server response
-    final decrypted = aes.decryptBytes(response.bodyBytes);
-    final decompressed = ZLibDecoder().decodeBytes(decrypted);
-    return utf8.decode(decompressed);
+      // Decrypt and decompress server response
+      final decrypted = aes.decryptBytes(response.data);
+      final decompressed = ZLibDecoder().decodeBytes(decrypted);
+      return utf8.decode(decompressed);
+    } on DioException catch (e) {
+      throw Exception("Network error: ${e.message}");
+    }
   }
 }

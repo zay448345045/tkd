@@ -20,6 +20,7 @@ void main() {
     late DotEnv env;
     late final String qrCode;
     late final int userId;
+    late final String token;
 
     setUp(() {
       env = DotEnv()..load();
@@ -29,10 +30,8 @@ void main() {
       tzdata.initializeTimeZones();
 
       // Leave qrCode empty will be read from file
-      qrCode = '';
-
-      // Leave userId 0 will be set after QR code test
-      userId = 0;
+      qrCode =
+          'SGWCMAID260211173345B98267A57924B4408C0C49D7096D7494573ED25E8F296C265ABF17B1D9272E65';
     });
 
     test('QR Code Test', () async {
@@ -61,13 +60,11 @@ void main() {
     });
 
     test("User Preview", () async {
-      expect(
-        userId,
-        isNot(equals(0)),
-        reason: 'userId should be set after QR code test or manually',
-      );
+      final qrResult = await client.qrApi(qrCode);
+      userId = qrResult['userID'] as int;
+      token = qrResult['token'] as String;
 
-      final previewResult = await technoKitchen.preview(userId);
+      final previewResult = await technoKitchen.preview(userId, token);
 
       print(previewResult);
 
@@ -80,31 +77,53 @@ void main() {
 
     test("Get User Data", () async {
       final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      expect(
-        userId,
-        isNot(equals(0)),
-        reason: 'userId should be set after QR code test or manually',
-      );
 
-      final loginResult = await technoKitchen.login(userId, timestamp);
+      final qrResult = await client.qrApi(qrCode);
+      userId = qrResult['userID'] as int;
+      token = qrResult['token'] as String;
+
+      final loginResult = await technoKitchen.login(userId, token, timestamp);
       print(loginResult);
-      final userDataResult = await technoKitchen.userdata(userId);
-      print(userDataResult);
-      final logoutResult = await technoKitchen.logout(userId, timestamp);
-      print(logoutResult);
+      print(
+        'login successful, timestamp: $timestamp, userId: $userId, token: $token',
+      );
+      try {
+        final userDataResult = await technoKitchen.getUserData(userId);
+        print(userDataResult);
+        final logoutResult = await technoKitchen.logout(userId, timestamp);
+        print(logoutResult);
+      } catch (e) {
+        fail('User data test failed with exception: $e');
+      }
+    });
+
+    test("logout", () async {
+      final timestamp = 1770799915;
+      userId = 11901192;
+      try {
+        final logoutResult = await technoKitchen.logout(userId, timestamp);
+        print(logoutResult);
+      } catch (e) {
+        fail('Logout test failed with exception: $e');
+      }
     });
 
     test("get User Music", () async {
+      //final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       expect(
         userId,
         isNot(equals(0)),
         reason: 'userId should be set after QR code test or manually',
       );
+      //final loginResult = await technoKitchen.login(userId, timestamp);
+      //print(loginResult);
       final userMusicResult = await technoKitchen.getUserMusic(
         userId,
         maxCount: 50,
       );
       print(userMusicResult);
+      //final logoutResult = await technoKitchen.logout(userId, timestamp);
+      //print(logoutResult);
     });
   });
 }

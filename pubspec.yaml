@@ -1,6 +1,6 @@
 name: techno_kitchen_dart
 description: A library for interacting with the SDGB API.
-version: 1.0.1
+version: 1.1.0
 repository: https://github.com/qianmo2233/techno_kitchen_dart
 example:
   script: example/techno_kitchen_dart_example.dart
@@ -14,7 +14,9 @@ dependencies:
   encrypt: ^5.0.3
   archive: ^4.0.7
   crypto: ^3.0.6
-  http: ^1.4.0
+  dio: ^5.8.0
+  dio_cookie_manager: ^3.3.0
+  cookie_jar: ^4.0.8
   intl: ^0.20.2
   timezone: ^0.10.1
   dotenv: ^4.2.0

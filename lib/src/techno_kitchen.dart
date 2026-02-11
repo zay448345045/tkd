@@ -1,79 +1,101 @@
 import 'dart:convert';
 
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dotenv/dotenv.dart';
-import 'package:intl/intl.dart';
 import 'package:techno_kitchen_dart/src/config.dart';
-import 'package:techno_kitchen_dart/src/request_adapter.dart';
-import 'package:techno_kitchen_dart/techno_kitchen_dart.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
+import 'package:techno_kitchen_dart/src/techno_kitchen_client.dart';
+import 'package:techno_kitchen_dart/src/user_session.dart';
 
+/// Main entry point for interacting with the SDGB API.
+///
+/// This class provides high-level methods for common operations like
+/// login, logout, fetching user data, etc.
 class TechnoKitchen {
   late final TechnoKitchenClient _client;
-  late final MusicData _musicData;
-  late final ArcadeInfo _arcadeInfo;
+  late final Config _config;
 
-  TechnoKitchen(RequestAdapter requestAdapter) {
-    _client = TechnoKitchenClient(requestAdapter);
-    _musicData = MusicData.defaultData();
-    _arcadeInfo = ArcadeInfo.defaultInfo();
+  /// Creates a [TechnoKitchen] instance with a [Config].
+  ///
+  /// [config] - The configuration for API requests.
+  /// [cookieJar] - Optional cookie jar for session isolation. If not provided,
+  ///               a new [CookieJar] will be created.
+  TechnoKitchen(this._config, {CookieJar? cookieJar}) {
+    _client = TechnoKitchenClient(_config.requestAdapter, cookieJar: cookieJar);
   }
 
-  TechnoKitchen.fromEnv(DotEnv env) {
-    RequestAdapter requestAdapter = RequestAdapter.fromEnv(env);
-    _client = TechnoKitchenClient(requestAdapter);
-    _musicData = MusicData.defaultData();
-    _arcadeInfo = ArcadeInfo.defaultInfo();
-  }
+  /// Creates a [TechnoKitchen] instance from environment variables.
+  TechnoKitchen.fromEnv(DotEnv env, {CookieJar? cookieJar})
+    : this(Config.fromEnv(env), cookieJar: cookieJar);
 
-  TechnoKitchen.custom(
-    TechnoKitchenClient client,
-    MusicData musicData,
-    ArcadeInfo arcadeInfo,
-  ) {
-    _client = client;
-    _musicData = musicData;
-    _arcadeInfo = arcadeInfo;
-  }
+  /// Creates a [TechnoKitchen] instance with custom components.
+  ///
+  /// [client] - A pre-configured [TechnoKitchenClient].
+  /// [config] - A [Config] containing all settings.
+  TechnoKitchen.custom(this._client, this._config);
 
-  get client => _client;
-  get musicData => _musicData;
-  get arcadeInfo => _arcadeInfo;
-  get requestAdapter => _client.requestAdapter;
+  /// The underlying API client.
+  TechnoKitchenClient get client => _client;
+
+  /// The configuration containing request adapter, music data, and arcade info.
+  Config get config => _config;
+
+  /// The request adapter for low-level API access.
+  RequestAdapter get requestAdapter => _config.requestAdapter;
+
+  /// The default music data.
+  MusicData get musicData => _config.musicData;
+
+  /// The arcade information.
+  ArcadeInfo get arcadeInfo => _config.arcadeInfo;
+
+  /// Creates a new [UserSession] with the given [qrCode].
+  ///
+  /// The [qrCode] should be in the format:
+  /// SGWCMAID<16-digit timestamp YYMMDDHHMMSS><64-character QR code>
+  ///
+  /// Each [UserSession] has its own isolated [CookieJar] to prevent
+  /// cookie interference between different sessions.
+  ///
+  /// Example:
+  /// ```dart
+  /// final technoKitchen = TechnoKitchen(config);
+  /// final session = technoKitchen.createSession(qrCode);
+  /// await session.init();
+  /// await session.login();
+  /// ```
+  UserSession createSession(String qrCode, {CookieJar? cookieJar}) {
+    return UserSession(qrCode, _config, cookieJar: cookieJar);
+  }
 
   Future<String> getUserId(String qrCode) async {
     return (await _client.qrApi(qrCode))['userID'] as String;
   }
 
-  Future<String> login(int userId, int timestamp) async {
+  Future<String> login(int userId, String token, int timestamp) async {
     final data = {
       "userId": userId,
       "accessCode": "",
-      "regionId": _arcadeInfo.regionId,
-      "placeId": _arcadeInfo.placeId,
-      "clientId": _arcadeInfo.clientId,
-      "dateTime": timestamp,
+      "regionId": _config.arcadeInfo.regionId,
+      "placeId": _config.arcadeInfo.placeId,
+      "clientId": _config.arcadeInfo.clientId,
+      "dateTime": timestamp - 600,
+      "loginDateTime": timestamp,
       "isContinue": false,
       "genericFlag": 0,
+      "token": token,
     };
 
-    String result = await _client.sdgbApi(
-      jsonEncode(data),
-      "UserLoginApi",
-      userId,
-    );
-
-    return result;
+    return await _client.sdgbApi(jsonEncode(data), "UserLoginApi", userId);
   }
 
   Future<String> logout(int userId, int timestamp) async {
     final data = {
       "userId": userId,
       "accessCode": "",
-      "regionId": _arcadeInfo.regionId,
-      "placeId": _arcadeInfo.placeId,
-      "clientId": _arcadeInfo.clientId,
-      "dateTime": timestamp,
+      "regionId": _config.arcadeInfo.regionId,
+      "placeId": _config.arcadeInfo.placeId,
+      "clientId": _config.arcadeInfo.clientId,
+      "loginDateTime": timestamp,
       "type": 1,
     };
 
@@ -86,9 +108,13 @@ class TechnoKitchen {
     return result;
   }
 
-  Future<String> preview(int userId) async {
-    final data = {"userId": userId};
-
+  Future<String> preview(int userId, String token) async {
+    final data = {
+      "userId": userId,
+      "segaIdAuthKey": "",
+      "token": token,
+      "clientId": _config.arcadeInfo.clientId,
+    };
     final result = await _client.sdgbApi(
       jsonEncode(data),
       "GetUserPreviewApi",
@@ -98,16 +124,10 @@ class TechnoKitchen {
     return result;
   }
 
-  Future<String> userdata(int userId) async {
+  Future<String> getUserData(int userId) async {
     final data = {"userId": userId};
 
-    final result = await _client.sdgbApi(
-      jsonEncode(data),
-      "GetUserDataApi",
-      userId,
-    );
-
-    return result;
+    return await _client.sdgbApi(jsonEncode(data), "GetUserDataApi", userId);
   }
 
   Future<String> getUserMusic(
@@ -121,48 +141,6 @@ class TechnoKitchen {
       "maxCount": maxCount,
     };
 
-    final result = await _client.sdgbApi(
-      jsonEncode(data),
-      "GetUserMusicApi",
-      userId,
-    );
-
-    return result;
-  }
-
-  Future<String> getTicket(int userId) async {
-    tzdata.initializeTimeZones();
-    final shanghai = tz.getLocation('Asia/Shanghai');
-    final now = tz.TZDateTime.now(shanghai).subtract(Duration(hours: 1));
-    final purchaseDate = DateFormat("yyyy-MM-dd HH:mm:ss.0").format(now);
-    final validDate = DateFormat("yyyy-MM-dd HH:mm:ss").format(
-      now.add(Duration(days: 90)).copyWith(hour: 4, minute: 0, second: 0),
-    );
-
-    final data = {
-      "userId": userId,
-      "userCharge": {
-        "chargeId": 6,
-        "stock": 1,
-        "purchaseDate": purchaseDate,
-        "validDate": validDate,
-      },
-      "userChargelog": {
-        "chargeId": 6,
-        "price": 4,
-        "purchaseDate": purchaseDate,
-        "placeId": _arcadeInfo.placeId,
-        "regionId": _arcadeInfo.regionId,
-        "clientId": _arcadeInfo.clientId,
-      },
-    };
-
-    final result = await _client.sdgbApi(
-      jsonEncode(data),
-      "UpsertUserChargelogApi",
-      userId,
-    );
-
-    return result;
+    return await _client.sdgbApi(jsonEncode(data), "GetUserMusicApi", userId);
   }
 }

@@ -11,3 +11,7 @@
 ## 1.0.1
 
 - Add `getUserMusic`
+
+## 1.1.0
+
+- Support user session.
