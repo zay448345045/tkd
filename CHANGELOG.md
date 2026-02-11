@@ -1,6 +1,14 @@
-## 1.0.0-dev.1
+## 1.1.1
 
-- Initial version.
+- fix QRCode verify
+
+## 1.1.0
+
+- Support user session.
+
+## 1.0.1
+
+- Add `getUserMusic`
 
 ## 1.0.0
 
@@ -8,10 +16,6 @@
 - Add `RequestAdapter`
 - Support `.env`
 
-## 1.0.1
+## 1.0.0-dev.1
 
-- Add `getUserMusic`
-
-## 1.1.0
-
-- Support user session.
+- Initial version.
