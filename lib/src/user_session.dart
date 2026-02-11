@@ -290,14 +290,14 @@ class UserSession {
   /// QR code format: SGWCMAID<16-digit timestamp YYMMDDHHMMSS><64-character QR code>
   /// Throws [QRCodeExpiredException] if the QR code has expired.
   void _checkQRCodeExpired() {
-    // QR code must be at least 8 + 16 = 24 characters long
-    if (qrCode.length < 24) {
+    // QR code must be at least 8 + 12 = 20 characters long
+    if (qrCode.length < 20) {
       throw FormatException('Invalid QR code format: too short');
     }
 
-    // Extract timestamp (YYMMDDHHMMSS) from position 8 to 24
-    final timestampStr = qrCode.substring(8, 24);
-    if (timestampStr.length != 14) {
+    // Extract timestamp (YYMMDDHHMMSS) from position 8 to 20
+    final timestampStr = qrCode.substring(8, 20);
+    if (timestampStr.length != 12) {
       throw FormatException('Invalid QR code timestamp format');
     }
 
