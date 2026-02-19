@@ -1,3 +1,7 @@
+## 1.1.2
+
+- add `UserPreview` model
+
 ## 1.1.1
 
 - fix QRCode verify

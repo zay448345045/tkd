@@ -13,3 +13,4 @@ export 'src/techno_kitchen_client.dart';
 export 'src/user_session.dart';
 export 'src/models/login_result.dart';
 export 'src/models/player_data.dart';
+export 'src/models/user_preview.dart';

@@ -77,7 +77,7 @@ Future<void> runUserSessionExample(String qrCode, Config config) async {
     // === Step 2: Get User Preview (can be called before login) ===
     print('\nFetching user preview...');
     final preview = await session.getUserPreview();
-    print('User Preview received (${preview.length} chars)');
+    print('User Preview: ${preview.userName}, Rating: ${preview.playerRating}');
 
     // === Step 3: Login ===
     // This establishes a session with the server (20-minute expiration)

@@ -4,6 +4,7 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:techno_kitchen_dart/src/config.dart';
 import 'package:techno_kitchen_dart/src/models/login_result.dart';
 import 'package:techno_kitchen_dart/src/models/player_data.dart';
+import 'package:techno_kitchen_dart/src/models/user_preview.dart';
 import 'package:techno_kitchen_dart/src/techno_kitchen.dart';
 
 /// Exception thrown when an operation requires the session to be initialized
@@ -358,6 +359,11 @@ class UserSession {
       throw StateError('Already logged in');
     }
 
+    final userPreview = await getUserPreview();
+    if (userPreview.isLogin) {
+      throw StateError('User is already logged in');
+    }
+
     _timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     _loginTime = DateTime.now().millisecondsSinceEpoch;
 
@@ -366,14 +372,24 @@ class UserSession {
     // Parse login result using LoginResult model
     try {
       _loginResult = loginResultFromJson(result);
+      if (_loginResult!.returnCode != 1) {
+        throw Exception(
+          'Login failed with returnCode: ${_loginResult!.returnCode}',
+        );
+      }
       _loginId = _loginResult!.loginId.toString();
     } catch (e) {
       // If parsing fails, try to extract loginId manually as fallback
       try {
         final jsonResult = jsonDecode(result);
+        if (jsonResult['returnCode'] != 1) {
+          throw Exception(
+            'Login failed with returnCode: ${jsonResult['returnCode']}',
+          );
+        }
         _loginId = jsonResult['loginId']?.toString();
       } catch (_) {
-        // Ignore parsing errors
+        rethrow;
       }
     }
 
@@ -384,9 +400,12 @@ class UserSession {
   /// Gets the user preview information.
   ///
   /// Can be called after [init] but before [login].
-  Future<String> getUserPreview() async {
+  /// Returns a [UserPreview] object containing user preview data.
+  Future<UserPreview> getUserPreview() async {
     _checkInitialized();
-    return await _technoKitchen.preview(_userId!, _token!);
+    final result = await _technoKitchen.preview(_userId!, _token!);
+    print('User preview result: $result');
+    return userPreviewFromJson(result);
   }
 
   /// Gets the user data.
@@ -453,6 +472,15 @@ class UserSession {
 
     try {
       final result = await _technoKitchen.logout(_userId!, _timestamp!);
+
+      // Parse logout result and check returnCode
+      final jsonResult = jsonDecode(result);
+      if (jsonResult['returnCode'] != 1) {
+        throw Exception(
+          'Logout failed with returnCode: ${jsonResult['returnCode']}',
+        );
+      }
+
       _invalidated = true;
       _loggedIn = false;
       return result;
