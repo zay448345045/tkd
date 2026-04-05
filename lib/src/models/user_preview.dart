@@ -46,43 +46,43 @@ class UserPreview {
   final dynamic lastGameId;
 
   /// Last ROM version
-  final String lastRomVersion;
+  final String? lastRomVersion;
 
   /// Last data version
-  final String lastDataVersion;
+  final String? lastDataVersion;
 
   /// Last login date
-  final DateTime lastLoginDate;
+  final DateTime? lastLoginDate;
 
   /// Last play date
-  final DateTime lastPlayDate;
+  final DateTime? lastPlayDate;
 
   /// Player rating
   final int playerRating;
 
   /// Nameplate ID
-  final int nameplateId;
+  final int? nameplateId;
 
   /// Icon ID
   final int iconId;
 
   /// Trophy ID
-  final int trophyId;
+  final int? trophyId;
 
   /// Whether the user is a NET member (1 = yes)
-  final int isNetMember;
+  final int? isNetMember;
 
   /// Whether the user has inherited data
-  final bool isInherit;
+  final bool? isInherit;
 
   /// Total awake count
   final int totalAwake;
 
   /// Display rate setting
-  final int dispRate;
+  final int? dispRate;
 
   /// Daily bonus date
-  final DateTime dailyBonusDate;
+  final DateTime? dailyBonusDate;
 
   /// Headphone volume setting (usually null)
   final dynamic headPhoneVolume;
@@ -123,8 +123,12 @@ class UserPreview {
     lastGameId: json["lastGameId"],
     lastRomVersion: json["lastRomVersion"],
     lastDataVersion: json["lastDataVersion"],
-    lastLoginDate: DateTime.parse(json["lastLoginDate"]),
-    lastPlayDate: DateTime.parse(json["lastPlayDate"]),
+    lastLoginDate: json["lastLoginDate"] == null
+        ? null
+        : DateTime.parse(json["lastLoginDate"]),
+    lastPlayDate: json["lastPlayDate"] == null
+        ? null
+        : DateTime.parse(json["lastPlayDate"]),
     playerRating: json["playerRating"],
     nameplateId: json["nameplateId"],
     iconId: json["iconId"],
@@ -133,7 +137,9 @@ class UserPreview {
     isInherit: json["isInherit"],
     totalAwake: json["totalAwake"],
     dispRate: json["dispRate"],
-    dailyBonusDate: DateTime.parse(json["dailyBonusDate"]),
+    dailyBonusDate: json["dailyBonusDate"] == null
+        ? null
+        : DateTime.parse(json["dailyBonusDate"]),
     headPhoneVolume: json["headPhoneVolume"],
     banState: json["banState"],
     errorId: json["errorId"],
@@ -146,8 +152,8 @@ class UserPreview {
     "lastGameId": lastGameId,
     "lastRomVersion": lastRomVersion,
     "lastDataVersion": lastDataVersion,
-    "lastLoginDate": lastLoginDate.toIso8601String(),
-    "lastPlayDate": lastPlayDate.toIso8601String(),
+    "lastLoginDate": lastLoginDate?.toIso8601String(),
+    "lastPlayDate": lastPlayDate?.toIso8601String(),
     "playerRating": playerRating,
     "nameplateId": nameplateId,
     "iconId": iconId,
@@ -156,7 +162,7 @@ class UserPreview {
     "isInherit": isInherit,
     "totalAwake": totalAwake,
     "dispRate": dispRate,
-    "dailyBonusDate": dailyBonusDate.toIso8601String(),
+    "dailyBonusDate": dailyBonusDate?.toIso8601String(),
     "headPhoneVolume": headPhoneVolume,
     "banState": banState,
     "errorId": errorId,

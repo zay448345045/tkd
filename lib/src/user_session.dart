@@ -55,6 +55,16 @@ class QRCodeExpiredException implements Exception {
   String toString() => 'QRCodeExpiredException: $message';
 }
 
+/// Exception thrown when the account cannot log in due to its ban state.
+class UserBannedException implements Exception {
+  final String message;
+  UserBannedException([
+    this.message = 'User cannot log in because banState is 2.',
+  ]);
+  @override
+  String toString() => 'UserBannedException: $message';
+}
+
 /// Represents a user session for interacting with the SDGB API.
 ///
 /// Usage:
@@ -362,6 +372,11 @@ class UserSession {
     final userPreview = await getUserPreview();
     if (userPreview.isLogin) {
       throw StateError('User is already logged in');
+    }
+    if (userPreview.banState == 2) {
+      throw UserBannedException(
+        'User cannot log in because banState is 2 for userId: ${userPreview.userId}',
+      );
     }
 
     _timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;

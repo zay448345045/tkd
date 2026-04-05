@@ -1,3 +1,7 @@
+## 1.1.3
+
+- fixed some known issues
+
 ## 1.1.2
 
 - add `UserPreview` model
